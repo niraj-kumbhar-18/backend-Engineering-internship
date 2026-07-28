@@ -1,0 +1,17 @@
+{
+    "terminal.integrated.profiles.windows": {
+        "PowerShell (conda fast-api)": {
+            "path": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& 'C:\\Users\\Niraj\\anaconda3\\Scripts\\conda.exe' 'shell.powershell' 'hook' | Out-String | Invoke-Expression; conda activate fast-api"
+            ]
+        }
+    },
+    "terminal.integrated.defaultProfile.windows": "PowerShell (conda fast-api)",
+    "python.defaultInterpreterPath": "C:\\Users\\Niraj\\anaconda3\\envs\\fast-api\\python.exe",
+"python.terminal.activateEnvironment": true,
+"python-envs.defaultEnvManager": "ms-python.python:conda",
+"python-envs.defaultPackageManager": "ms-python.python:conda"
+}
