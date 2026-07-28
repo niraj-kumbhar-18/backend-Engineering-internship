@@ -5,24 +5,6 @@ from database import get_all_tasks, get_task_by_id, add_task, update_task, delet
 
 app = FastAPI()
 
-tasks = [
-    {
-        "id": 1,
-        "title": "Learn FastAPI",
-        "completed": False
-    },
-    {
-        "id": 2,
-        "title": "Build CRUD API",
-        "completed": False
-    },
-    {
-         "id": 3,
-         "title": "Write README",
-         "completed": True
-    }
-]
-
 @app.get("/")
 def root():
      return { 
