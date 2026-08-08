@@ -1,7 +1,8 @@
 from fastapi import FastAPI, HTTPException , status, Query
-from schemas import TaskCreate, TaskUpdate
+from schemas import TaskCreate, TaskUpdate, SignupRequest, LoginRequest
 from database import get_all_tasks, get_task_by_id, add_task, update_task, delete_task, search_tasks, get_tasks_by_status
 from supabase_client import supabase
+from fastapi.responses import JSONResponse
 
 
 app = FastAPI()
@@ -19,6 +20,49 @@ def root():
 def health():
      return { 
              "status" : "ok"
+     }
+     
+     
+@app.post("/auth/signup", status_code=status.HTTP_201_CREATED)
+def signup(user: SignupRequest):
+
+     if user.email is None or user.email.strip() == "" or user.password is None or user.password.strip() == "":
+          raise HTTPException(
+               status_code=400,
+               detail="Email and password are required"
+          )
+
+     response = supabase.auth.sign_up({
+          "email": user.email,
+          "password": user.password
+     })
+
+     return response.user
+ 
+ 
+@app.post("/auth/login")
+def login(user: LoginRequest):
+
+     if user.email is None or user.email.strip() == "" or user.password is None or user.password.strip() == "":
+          return JSONResponse(
+               status_code=400,
+               content={"error": "Email and password are required"}
+          )
+
+     try:
+          response = supabase.auth.sign_in_with_password({
+               "email": user.email,
+               "password": user.password
+          })
+     except Exception:
+          return JSONResponse(
+               status_code=401,
+               content={"error": "Invalid login credentials"}
+          )
+
+     return {
+          "access_token": response.session.access_token,
+          "refresh_token": response.session.refresh_token
      }
      
 
