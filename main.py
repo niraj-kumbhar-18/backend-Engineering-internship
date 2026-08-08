@@ -1,4 +1,5 @@
-from fastapi import FastAPI, HTTPException , status, Query, Request
+from fastapi import FastAPI, HTTPException , status, Query, Depends
+from auth import get_current_user
 from schemas import TaskCreate, TaskUpdate, SignupRequest, LoginRequest
 from database import get_all_tasks, get_task_by_id, add_task, update_task, delete_task, search_tasks, get_tasks_by_status
 from supabase_client import supabase
@@ -67,6 +68,12 @@ def login(user: LoginRequest):
      
 
 
+@app.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(user = Depends(get_current_user)):
+    supabase.auth.sign_out()
+    return
+
+
 @app.get("/public/info")
 def public_info():
     return {
@@ -75,39 +82,20 @@ def public_info():
     
     
 @app.get("/protected/profile")
-def protected_profile(request: Request):
-    authorization = request.headers.get("Authorization")
-
-    if not authorization:
-        return JSONResponse(
-            status_code=401,
-            content={"error": "Access token required"}
-        )
-
-    parts = authorization.split(" ")
-
-    if len(parts) != 2 or parts[0] != "Bearer" or not parts[1]:
-        return JSONResponse(
-            status_code=401,
-            content={"error": "Access token required"}
-        )
-
-    token = parts[1]
-
-    try:
-        response = supabase.auth.get_user(token)
-    except Exception:
-        return JSONResponse(
-            status_code=401,
-            content={"error": "Invalid or expired token"}
-        )
-
-    user = response.user
-
+def protected_profile(user = Depends(get_current_user)):
     return {
         "id": user.id,
         "email": user.email,
         "created_at": user.created_at
+    }
+    
+
+
+@app.get("/protected/dashboard")
+def protected_dashboard(user = Depends(get_current_user)):
+    return {
+        "message": "Welcome to the dashboard",
+        "user_id": user.id
     }
     
     
