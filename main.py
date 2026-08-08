@@ -92,8 +92,22 @@ def protected_profile(request: Request):
             content={"error": "Access token required"}
         )
 
+    token = parts[1]
+
+    try:
+        response = supabase.auth.get_user(token)
+    except Exception:
+        return JSONResponse(
+            status_code=401,
+            content={"error": "Invalid or expired token"}
+        )
+
+    user = response.user
+
     return {
-        "message": "Token received"
+        "id": user.id,
+        "email": user.email,
+        "created_at": user.created_at
     }
     
     
