@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException , status, Query
 from schemas import TaskCreate, TaskUpdate
 from database import get_all_tasks, get_task_by_id, add_task, update_task, delete_task, search_tasks, get_tasks_by_status
+from supabase_client import supabase
 
 
 app = FastAPI()
