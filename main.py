@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException , status, Query
+from fastapi import FastAPI, HTTPException , status, Query, Request
 from schemas import TaskCreate, TaskUpdate, SignupRequest, LoginRequest
 from database import get_all_tasks, get_task_by_id, add_task, update_task, delete_task, search_tasks, get_tasks_by_status
 from supabase_client import supabase
@@ -66,6 +66,38 @@ def login(user: LoginRequest):
      }
      
 
+
+@app.get("/public/info")
+def public_info():
+    return {
+        "message": "Welcome stranger! This info is public."
+    }
+    
+    
+@app.get("/protected/profile")
+def protected_profile(request: Request):
+    authorization = request.headers.get("Authorization")
+
+    if not authorization:
+        return JSONResponse(
+            status_code=401,
+            content={"error": "Access token required"}
+        )
+
+    parts = authorization.split(" ")
+
+    if len(parts) != 2 or parts[0] != "Bearer" or not parts[1]:
+        return JSONResponse(
+            status_code=401,
+            content={"error": "Access token required"}
+        )
+
+    return {
+        "message": "Token received"
+    }
+    
+    
+    
 @app.get("/tasks")
 def task(
     search: str | None = Query(None),
