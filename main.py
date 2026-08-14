@@ -4,9 +4,11 @@ from schemas import TaskCreate, TaskUpdate, SignupRequest, LoginRequest
 from database import get_all_tasks, get_task_by_id, add_task, update_task, delete_task, search_tasks, get_tasks_by_status
 from supabase_client import supabase
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 
 app = FastAPI()
+security = HTTPBearer()
 
 @app.get("/")
 def root():
@@ -69,7 +71,10 @@ def login(user: LoginRequest):
 
 
 @app.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(user = Depends(get_current_user)):
+def logout(
+    user = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
     supabase.auth.sign_out()
     return
 
@@ -82,7 +87,10 @@ def public_info():
     
     
 @app.get("/protected/profile")
-def protected_profile(user = Depends(get_current_user)):
+def protected_profile(
+    user = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
     return {
         "id": user.id,
         "email": user.email,
@@ -92,12 +100,14 @@ def protected_profile(user = Depends(get_current_user)):
 
 
 @app.get("/protected/dashboard")
-def protected_dashboard(user = Depends(get_current_user)):
+def dashboard(
+    user = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
     return {
         "message": "Welcome to the dashboard",
-        "user_id": user.id
+        "email": user.email
     }
-    
     
     
 @app.get("/tasks")
