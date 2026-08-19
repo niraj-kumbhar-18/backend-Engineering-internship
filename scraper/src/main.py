@@ -63,6 +63,8 @@ def discover_books():
                 headers = {
                     "User-Agent": USER_AGENT
                 }
+                
+                time.sleep(0.5)
 
                 response = requests.get(
                     current_url,
@@ -82,7 +84,6 @@ def discover_books():
 
                 print(f"FETCH page={catalogue_pages}: {len(html)} bytes")
 
-                time.sleep(0.5)
 
         soup = BeautifulSoup(html, "html.parser")
 
