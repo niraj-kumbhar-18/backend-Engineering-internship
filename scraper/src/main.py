@@ -3,6 +3,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 import time
+from datetime import datetime, timezone
 
 
 URL = "https://books.toscrape.com/"
@@ -43,6 +44,40 @@ def fetch_catalogue_page():
 
     return html
 
+
+def fetch_detail_page(book_url, cache_file):
+    if cache_file.exists():
+        html = cache_file.read_text(encoding="utf-8")
+        print(f"CACHE HIT detail: {len(html)} bytes")
+        return html
+
+    headers = {
+        "User-Agent": USER_AGENT
+    }
+
+    time.sleep(0.5)
+
+    response = requests.get(
+        book_url,
+        headers=headers,
+        timeout=10
+    )
+
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"Fetch failed: HTTP {response.status_code}"
+        )
+
+    html = response.content.decode("utf-8")
+
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    cache_file.write_text(html, encoding="utf-8")
+
+    print(f"FETCH detail: {len(html)} bytes")
+
+    return html
+
+
 def discover_books():
     current_url = URL
     all_book_urls = []
@@ -63,7 +98,7 @@ def discover_books():
                 headers = {
                     "User-Agent": USER_AGENT
                 }
-                
+
                 time.sleep(0.5)
 
                 response = requests.get(
@@ -84,7 +119,6 @@ def discover_books():
 
                 print(f"FETCH page={catalogue_pages}: {len(html)} bytes")
 
-
         soup = BeautifulSoup(html, "html.parser")
 
         books = soup.select("article.product_pod")
@@ -94,7 +128,11 @@ def discover_books():
 
             if link:
                 book_url = urljoin(current_url, link["href"])
-                all_book_urls.append(book_url)
+
+                all_book_urls.append({
+                    "product_url": book_url,
+                    "source_page": current_url
+                })
 
         if catalogue_pages == 3:
             break
@@ -106,13 +144,83 @@ def discover_books():
 
         current_url = urljoin(current_url, next_link["href"])
 
-    unique_urls = list(dict.fromkeys(all_book_urls))
+    unique_books = {}
+
+    for book in all_book_urls:
+        unique_books[book["product_url"]] = book
+
+    unique_books = list(unique_books.values())
 
     print(f"catalogue_pages={catalogue_pages}")
     print(f"discovered={len(all_book_urls)}")
-    print(f"unique_urls={len(unique_urls)}")
+    print(f"unique_urls={len(unique_books)}")
 
-    return unique_urls
+    return unique_books
+
+
+def extract_book_details(book_records):
+    records = []
+    detail_pages = 0
+
+    for index, book in enumerate(book_records, start=1):
+        book_url = book["product_url"]
+        source_page = book["source_page"]
+
+        cache_file = BASE_DIR / "cache" / f"detail-{index}.html"
+
+        html = fetch_detail_page(book_url, cache_file)
+
+        soup = BeautifulSoup(html, "html.parser")
+
+        product = soup.select_one("div.product_main")
+
+        if product is None:
+            raise RuntimeError(
+                f"Product area not found: {book_url}"
+            )
+
+        title = product.select_one("h1")
+        price = product.select_one("p.price_color")
+        availability = product.select_one("p.instock")
+        rating = product.select_one("p.star-rating")
+        description = soup.select_one("#product_description + p")
+
+        rating_text = None
+
+        if rating:
+            rating_classes = rating.get("class", [])
+            rating_text = next(
+                (item for item in rating_classes if item != "star-rating"),
+                None
+            )
+
+        description_text = None
+
+        if description:
+            description_text = description.get_text(strip=True)
+
+        record = {
+            "title": title.get_text(strip=True) if title else None,
+            "product_url": book_url,
+            "price_text": price.get_text(strip=True) if price else None,
+            "availability_text": availability.get_text(" ", strip=True) if availability else None,
+            "rating_text": rating_text,
+            "description": description_text,
+            "source_page": source_page,
+            "fetched_at": datetime.now(timezone.utc).isoformat()
+        }
+
+        records.append(record)
+        detail_pages += 1
+
+    print(f"detail_pages={detail_pages}")
+
+    if records:
+        print(records[0])
+
+    return records
+
 
 if __name__ == "__main__":
-    discover_books()
+    book_records = discover_books()
+    extract_book_details(book_records)
