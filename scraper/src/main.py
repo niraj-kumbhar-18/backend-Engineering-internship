@@ -4,7 +4,8 @@ from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 import time
 from datetime import datetime, timezone
-
+from pydantic import BaseModel, HttpUrl
+from typing import Optional
 
 URL = "https://books.toscrape.com/"
 
@@ -13,6 +14,16 @@ CACHE_FILE = BASE_DIR / "cache" / "catalogue-page-1.html"
 
 USER_AGENT = "FlyRankInternship-Niraj/1.0 (+https://github.com/niraj-kumbhar-18/backend-Engineering-Internship)"
 
+class BookRecord(BaseModel):
+    title: str
+    product_url: HttpUrl
+    price_text: str
+    price_gbp: float
+    availability_text: str
+    rating_text: Optional[str]
+    description: Optional[str]
+    source_page: HttpUrl
+    fetched_at: str
 
 def fetch_catalogue_page():
     if CACHE_FILE.exists():
@@ -160,6 +171,7 @@ def discover_books():
 
 def extract_book_details(book_records):
     records = []
+    errors = []
     detail_pages = 0
 
     for index, book in enumerate(book_records, start=1):
@@ -199,10 +211,18 @@ def extract_book_details(book_records):
         if description:
             description_text = description.get_text(strip=True)
 
+        price_text = price.get_text(strip=True) if price else None
+
+        price_gbp = None
+
+        if price_text:
+            price_gbp = float(price_text.replace("£", "").strip())
+
         record = {
             "title": title.get_text(strip=True) if title else None,
             "product_url": book_url,
-            "price_text": price.get_text(strip=True) if price else None,
+            "price_text": price_text,
+            "price_gbp": price_gbp,
             "availability_text": availability.get_text(" ", strip=True) if availability else None,
             "rating_text": rating_text,
             "description": description_text,
@@ -210,8 +230,33 @@ def extract_book_details(book_records):
             "fetched_at": datetime.now(timezone.utc).isoformat()
         }
 
-        records.append(record)
+        try:
+            validated_record = BookRecord(**record)
+            records.append(validated_record.model_dump(mode="json"))
+        except Exception as error:
+            errors.append({
+                "product_url": book_url,
+                "reason": str(error)
+                })
+            
         detail_pages += 1
+        
+    output_dir = BASE_DIR / "output"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    errors_file = output_dir / "errors.json"
+
+    import json
+
+    with errors_file.open("w", encoding="utf-8") as file:
+        json.dump(errors, file, indent=2, ensure_ascii=False)
+
+    books_file = output_dir / "books.json"
+
+    with books_file.open("w", encoding="utf-8") as file:
+        json.dump(records, file, indent=2, ensure_ascii=False)
+        
+        
 
     print(f"detail_pages={detail_pages}")
 
